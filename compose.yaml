@@ -1,0 +1,12 @@
+services:
+  desktop:
+    build: .
+    platform: linux/amd64
+    hostname: crd-desktop
+    init: true
+    restart: unless-stopped
+    shm_size: 2gb
+    security_opt:
+      - seccomp=./seccomp-chrome.json
+    volumes:
+      - ./data:/home/desktop:Z
