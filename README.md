@@ -1,12 +1,12 @@
-# Chrome Remote Desktop 컨테이너
+# Chrome Remote Desktop in Docker
 
-Debian 13(Trixie)에 GNOME, XFCE, XFCE Terminal, Google Chrome, Chrome Remote Desktop(CRD), 한글 표시용 Noto CJK 글꼴과 공식 ChatGPT Linux 프리뷰 앱을 설치합니다. CRD는 컨테이너 안에서 GNOME X11 데스크톱을 기본으로 실행합니다. Google이 공식 지원하는 Docker 배포 구성은 아닙니다.
+Run a separate desktop in a Debian 13 (Trixie) container with Chrome Remote Desktop (CRD). GNOME on X11 is the default. The image also includes XFCE, XFCE Terminal, Google Chrome, Noto CJK fonts, and the official ChatGPT preview app for Linux. Google does not officially support this Docker setup.
 
-ChatGPT 앱은 처음에 직접 로그인해야 합니다. `./data/Desktop/chatgpt.desktop`에 저장한 바로가기는 컨테이너를 재생성해도 유지됩니다.
+Sign in to the ChatGPT app separately. If you add a launcher at `./data/Desktop/chatgpt.desktop`, it survives container recreation.
 
-## 설치 및 실행
+## Install and run
 
-Docker Engine과 Docker Compose v2가 설치된 `linux/amd64` 서버에서 실행합니다. 이미지를 빌드할 때 Google과 OpenAI의 설치 패키지를 내려받습니다.
+Run these commands on a `linux/amd64` host with Docker Engine and Docker Compose v2. The build downloads packages from Google and OpenAI.
 
 ```sh
 git clone https://github.com/antegral/chrome-remote-docker.git
@@ -14,18 +14,18 @@ cd chrome-remote-docker
 docker compose up -d --build
 ```
 
-처음 실행할 때는 [Google 계정 등록](#최초-google-계정-등록)이 끝날 때까지 컨테이너가 대기합니다.
+On the first run, the container waits for you to [register with Google](#register-with-google).
 
-- `./data`를 사용자 `desktop`의 홈 `/home/desktop`에 마운트합니다. 문서, Chrome 프로필과 CRD 등록 정보가 컨테이너 재생성 후에도 유지됩니다.
-- 사용자 UID/GID는 `1000:1000`입니다. 시작할 때 홈의 소유권을 맞추며, 빈 홈에만 기본 파일을 복사합니다.
-- hostname은 `crd-desktop`으로 고정합니다. CRD가 hostname으로 등록 파일을 선택하므로 등록 후 변경하지 않습니다.
-- 외부에 공개하는 포트는 없습니다. CRD 연결에 필요한 외부 HTTPS 및 STUN/UDP 통신은 허용되어야 합니다.
-- `./data`에는 인증 정보가 포함되므로 공개하거나 커밋하지 않습니다. 백업할 때도 비밀정보로 취급합니다.
+- Compose mounts `./data` as the `desktop` user's home at `/home/desktop`. Files, Chrome profiles, and CRD registration survive container recreation.
+- The `desktop` user has UID and GID `1000`. Startup fixes ownership and copies default files only if the home directory is empty.
+- Keep the container hostname set to `crd-desktop`. CRD uses it to find the registration file.
+- The container publishes no ports. Allow outbound HTTPS and STUN over UDP for CRD.
+- Treat `./data` and its backups as secrets. Do not share them or commit them to Git.
 
-## 최초 Google 계정 등록
+## Register with Google
 
-1. 접속에 사용할 PC의 브라우저에서 [헤드리스 설정](https://remotedesktop.google.com/headless)을 열고 Google 계정으로 로그인해 승인합니다. 컨테이너의 Chrome에는 로그인할 필요가 없습니다.
-2. Linux 명령의 `--code` 값을 아래 명령에 넣고 이 프로젝트 폴더에서 실행합니다. 코드는 일회성이며 만료되면 새로 발급합니다.
+1. On the computer you will connect from, open [CRD headless setup](https://remotedesktop.google.com/headless), sign in with your Google account, and authorize access. You do not need to sign in to Chrome inside the container.
+2. Copy the `--code` value from the Linux command and use it below. Run the command from the repository directory. If the one-time code expires, generate a new one.
 
 ```sh
 docker compose exec --user desktop desktop \
@@ -36,13 +36,13 @@ docker compose exec --user desktop desktop \
   --no-start
 ```
 
-3. 터미널에서 접속용 PIN을 입력합니다. PIN을 명령 인자, 이미지 또는 Compose 파일에 넣지 않습니다.
-4. 등록 파일이 생성되면 실행 중인 컨테이너가 자동으로 CRD를 시작합니다. `--no-start`는 등록 도구의 systemd 자동 시작을 막고, 컨테이너의 entrypoint가 프로세스를 관리하도록 합니다.
-5. <https://remotedesktop.google.com/access>에서 `crd-desktop`을 선택하고 PIN으로 접속합니다.
+3. Enter a PIN when prompted. Do not put it in command arguments, the image, or the Compose file.
+4. CRD starts automatically after the registration file appears. Keep `--no-start` so startup stays under container control.
+5. With the same Google account, open [Chrome Remote Desktop](https://remotedesktop.google.com/access), select `crd-desktop`, and enter your PIN.
 
-이후에는 `./data`를 유지하면 컨테이너를 재생성해도 Google 계정에 다시 등록할 필요가 없습니다.
+You do not need to register again after recreating the container as long as you keep `./data`.
 
-## 운영
+## Manage the container
 
 ```sh
 docker compose logs -f desktop
@@ -50,27 +50,27 @@ docker compose stop
 docker compose up -d
 ```
 
-XFCE로 돌아가려면 `./data/.chrome-remote-desktop-session`에 다음 한 줄을 저장한 뒤 `docker compose restart desktop`을 실행합니다.
+To switch to XFCE, save the following line in `./data/.chrome-remote-desktop-session` and run `docker compose restart desktop`.
 
 ```sh
 exec /etc/X11/Xsession /usr/bin/xfce4-session
 ```
 
-GNOME으로 돌아가려면 위에서 만든 파일을 삭제하고 같은 명령으로 재시작합니다. 데스크톱을 바꿔도 CRD 등록 정보와 사용자 데이터는 유지됩니다.
+To switch back to GNOME, remove the file you created and run `docker compose restart desktop` again. Switching desktops keeps your CRD registration and user data.
 
-CRD 등록을 다시 해야 한다면 기존 서비스를 먼저 정지하고, 위 등록 명령의 `docker compose exec --user desktop desktop` 부분을 `docker compose run --rm --no-deps --user desktop --entrypoint /opt/google/chrome-remote-desktop/start-host desktop`으로 바꿉니다. 이때 중복되는 `/opt/google/chrome-remote-desktop/start-host` 경로는 제거하고 나머지 인자는 유지합니다. 등록이 끝나면 `docker compose up -d`로 시작합니다. 실행 중 재등록은 기존 CRD를 정지시키므로 피합니다.
+To register again, first stop the service with `docker compose stop desktop`. In the registration command above, replace everything before `--code` with `docker compose run --rm --no-deps --user desktop --entrypoint /opt/google/chrome-remote-desktop/start-host desktop`. Keep the arguments starting with `--code`. Run `docker compose up -d` after registration. Registering while the service is running stops the existing CRD process.
 
-보안 업데이트는 이미지를 다시 빌드해 적용합니다. 홈 밖의 컨테이너 변경은 재생성 시 사라집니다.
+Rebuild the image to apply security updates. Changes outside the home directory are lost when you recreate the container.
 
 ```sh
 docker compose build --pull --no-cache
 docker compose up -d
 ```
 
-## 보안 설정
+## Container isolation
 
-CRD와 데스크톱은 일반 사용자로 실행합니다. `privileged`, `SYS_ADMIN`, 호스트 디스플레이 및 Docker 소켓 공유를 사용하지 않습니다. `seccomp-chrome.json`은 [Moby 기본 정책](https://github.com/moby/profiles/blob/6fe7deb1b9fb7c0397a4593480d7d22b9ee8caef/seccomp/default.json)에 [Playwright에서 안내하는 namespace 허용](https://playwright.dev/docs/docker)을 추가합니다. Docker의 기본 syscall 차단은 유지하면서 Chrome 샌드박스에 필요한 `clone`, `setns`, `unshare`를 허용합니다. 이 세 호출의 허용 범위는 Docker 기본값보다 넓습니다. `--no-sandbox`나 `seccomp=unconfined`는 사용하지 않습니다.
+CRD and the desktop run as an unprivileged user. The container does not use `privileged`, `SYS_ADMIN`, the host display, or the Docker socket.
 
-Moby에서 가져온 seccomp 정책의 라이선스는 [LICENSE.moby](LICENSE.moby)를 참고합니다.
+`seccomp-chrome.json` extends the [Moby default profile](https://github.com/moby/profiles/blob/6fe7deb1b9fb7c0397a4593480d7d22b9ee8caef/seccomp/default.json) with the [namespace permissions documented by Playwright](https://playwright.dev/docs/docker). It grants broader access to `clone`, `setns`, and `unshare` so Chrome can keep its sandbox enabled. It does not use `--no-sandbox` or `seccomp=unconfined`. See [LICENSE.moby](LICENSE.moby) for the Moby profile license.
 
-공식 설치 및 네트워크 요구 사항: <https://support.google.com/chrome/answer/1649523?hl=en#linux-crd>
+See [Google's CRD documentation](https://support.google.com/chrome/answer/1649523?hl=en#linux-crd) for installation and network requirements.
